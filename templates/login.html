@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Port Scanner — {{ 'Kayıt Ol' if mode == 'register' else 'Giriş' }}</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #090c10; --surface: #0d1117; --border: #1e2730; --border2: #2a3540;
+    --text: #c9d1d9; --muted: #4a5568; --green: #39d353; --cyan: #58c0e8;
+    --red: #f85149; --accent: #1f6feb; --mono: 'JetBrains Mono', monospace; --sans: 'Syne', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--mono);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(31,111,235,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(31,111,235,.04) 1px, transparent 1px);
+    background-size: 40px 40px; pointer-events: none; z-index: 0;
+  }
+  .box {
+    position: relative; z-index: 1; width: 100%; max-width: 400px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden;
+  }
+  .box-top {
+    background: #0d1117; border-bottom: 1px solid var(--border);
+    padding: 14px 18px; display: flex; align-items: center; gap: 7px;
+  }
+  .wdot { width: 10px; height: 10px; border-radius: 50%; }
+  .box-body { padding: 32px 28px; }
+  .logo { font-family: var(--sans); font-size: 22px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+  .logo-dot { display: inline-block; width: 8px; height: 8px; background: var(--green);
+    border-radius: 50%; margin-right: 8px; box-shadow: 0 0 8px var(--green); }
+  .subtitle { font-size: 10px; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 2px; margin-bottom: 28px; }
+
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 10px; text-transform: uppercase;
+    letter-spacing: 1.5px; color: var(--muted); margin-bottom: 6px; }
+  .field input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border2);
+    color: var(--text); font-family: var(--mono); font-size: 13px;
+    padding: 10px 12px; border-radius: 5px; outline: none; transition: border-color .2s;
+  }
+  .field input:focus { border-color: var(--accent); }
+
+  .btn {
+    width: 100%; background: var(--accent); color: #fff; border: none;
+    padding: 11px; border-radius: 5px; font-family: var(--mono); font-size: 12px;
+    font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+    cursor: pointer; transition: background .2s; margin-top: 6px;
+  }
+  .btn:hover { background: #388bfd; }
+
+  .flash { background: rgba(248,81,73,.1); border: 1px solid rgba(248,81,73,.3);
+    color: var(--red); font-size: 11px; padding: 10px 12px;
+    border-radius: 5px; margin-bottom: 16px; }
+  .flash.ok { background: rgba(57,211,83,.08); border-color: rgba(57,211,83,.25); color: var(--green); }
+
+  .switch { text-align: center; margin-top: 20px; font-size: 11px; color: var(--muted); }
+  .switch a { color: var(--cyan); text-decoration: none; }
+  .switch a:hover { text-decoration: underline; }
+
+  .tabs { display: flex; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+  .tab { flex: 1; text-align: center; padding: 8px; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 1.5px; cursor: pointer; color: var(--muted); text-decoration: none;
+    border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; }
+  .tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="box-top">
+    <div class="wdot" style="background:#f85149"></div>
+    <div class="wdot" style="background:#e3b341"></div>
+    <div class="wdot" style="background:#39d353"></div>
+  </div>
+  <div class="box-body">
+    <div class="logo"><span class="logo-dot"></span>PORT SCANNER</div>
+    <div class="subtitle">Advanced Network Security Tool</div>
+
+    <div class="tabs">
+      <a class="tab {{ '' if mode == 'register' else 'active' }}" href="{{ url_for('login') }}">Giriş Yap</a>
+      <a class="tab {{ 'active' if mode == 'register' else '' }}" href="{{ url_for('register') }}">Kayıt Ol</a>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="flash {{ 'ok' if 'başarılı' in msg else '' }}">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% if mode == 'register' %}
+    <form method="POST" action="{{ url_for('register') }}">
+      <div class="field">
+        <label>Kullanıcı Adı</label>
+        <input type="text" name="username" placeholder="en az 3 karakter" required autofocus>
+      </div>
+      <div class="field">
+        <label>E-posta</label>
+        <input type="email" name="email" placeholder="ornek@gmail.com" required>
+      </div>
+      <div class="field">
+        <label>Şifre</label>
+        <input type="password" name="password" placeholder="en az 6 karakter" required>
+      </div>
+      <button type="submit" class="btn">Kayıt Ol</button>
+    </form>
+    {% else %}
+    <form method="POST" action="{{ url_for('login') }}">
+      <div class="field">
+        <label>Kullanıcı Adı</label>
+        <input type="text" name="username" placeholder="kullanıcı adınız" required autofocus>
+      </div>
+      <div class="field">
+        <label>Şifre</label>
+        <input type="password" name="password" placeholder="şifreniz" required>
+      </div>
+      <button type="submit" class="btn">Giriş Yap</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Port Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #090c10;
+    --surface:  #0d1117;
+    --border:   #1e2730;
+    --border2:  #2a3540;
+    --text:     #c9d1d9;
+    --muted:    #4a5568;
+    --green:    #39d353;
+    --cyan:     #58c0e8;
+    --yellow:   #e3b341;
+    --red:      #f85149;
+    --accent:   #1f6feb;
+    --mono:     'JetBrains Mono', monospace;
+    --sans:     'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid background ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(31,111,235,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(31,111,235,.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 40px 24px; }
+
+  /* ── Header ── */
+  header { margin-bottom: 40px; }
+  .logo {
+    font-family: var(--sans);
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-dot { width: 10px; height: 10px; background: var(--green); border-radius: 50%;
+    box-shadow: 0 0 12px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(1.3)} }
+  .tagline { color: var(--muted); font-size: 11px; margin-top: 6px; letter-spacing: 2px; text-transform: uppercase; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .card-header {
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+  .card-header .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot-red    { background: #f85149; }
+  .dot-yellow { background: #e3b341; }
+  .dot-green  { background: #39d353; }
+  .card-body { padding: 20px 18px; }
+
+  /* ── Form ── */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 160px 120px 100px;
+    gap: 12px;
+    align-items: end;
+  }
+  @media(max-width:700px){ .form-grid { grid-template-columns: 1fr 1fr; } }
+
+  .field label {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .field input[type=text], .field input[type=number] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 9px 12px;
+    border-radius: 5px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .field input:focus { border-color: var(--accent); }
+
+  .toggles { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 14px 0 0; }
+  .toggle-label {
+    display: flex; align-items: center; gap: 7px;
+    cursor: pointer; font-size: 11px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1px;
+    user-select: none;
+  }
+  .toggle-label input { accent-color: var(--green); width: 14px; height: 14px; cursor: pointer; }
+
+  .btn-scan {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+    white-space: nowrap;
+    align-self: end;
+  }
+  .btn-scan:hover { background: #388bfd; }
+  .btn-scan:active { transform: scale(.97); }
+  .btn-scan:disabled { background: var(--muted); cursor: not-allowed; }
+
+  /* ── Terminal ── */
+  .terminal {
+    background: #060a0e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .term-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .term-bar span { font-size: 11px; color: var(--muted); margin-left: 8px; }
+  .term-body {
+    padding: 16px;
+    height: 260px;
+    overflow-y: auto;
+    line-height: 1.7;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) transparent;
+  }
+  .term-body::-webkit-scrollbar { width: 4px; }
+  .term-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .log-line { display: flex; gap: 8px; }
+  .log-line .ts { color: var(--muted); flex-shrink: 0; }
+  .log-open    { color: var(--green); }
+  .log-info    { color: var(--cyan); }
+  .log-warn    { color: var(--yellow); }
+  .log-err     { color: var(--red); }
+  .log-default { color: var(--text); }
+  .cursor { display: inline-block; width: 7px; height: 13px; background: var(--green);
+    animation: blink 1s step-end infinite; vertical-align: middle; }
+  @keyframes blink { 50%{opacity:0} }
+
+  /* ── Results table ── */
+  .results-wrap { margin-top: 20px; display: none; }
+  .results-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px;
+  }
+  .results-title { font-family: var(--sans); font-size: 16px; font-weight: 700; color: #fff; }
+  .badge {
+    font-size: 10px; padding: 3px 10px; border-radius: 20px;
+    font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+  }
+  .badge-green { background: rgba(57,211,83,.15); color: var(--green); border: 1px solid rgba(57,211,83,.3); }
+  .badge-cyan  { background: rgba(88,192,232,.12); color: var(--cyan);  border: 1px solid rgba(88,192,232,.25); }
+
+  .meta-row {
+    display: flex; gap: 24px; flex-wrap: wrap;
+    margin-bottom: 16px; font-size: 11px; color: var(--muted);
+  }
+  .meta-item span { color: var(--text); }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left; font-size: 10px; text-transform: uppercase;
+    letter-spacing: 1.5px; color: var(--muted);
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+  }
+  tbody tr { transition: background .15s; }
+  tbody tr:hover { background: rgba(255,255,255,.03); }
+  tbody td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+
+  .port-num { color: var(--cyan); font-weight: 600; }
+  .state-open { color: var(--green); font-weight: 600; }
+  .svc-badge {
+    display: inline-block; font-size: 10px; padding: 2px 8px;
+    background: rgba(88,192,232,.1); color: var(--cyan);
+    border: 1px solid rgba(88,192,232,.2); border-radius: 3px;
+  }
+  .banner-text {
+    color: var(--muted); font-size: 11px; max-width: 320px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .latency { color: var(--yellow); font-size: 11px; }
+
+  .export-row { margin-top: 14px; display: flex; gap: 10px; }
+  .btn-export {
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 7px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: border-color .2s, color .2s;
+  }
+  .btn-export:hover { border-color: var(--accent); color: var(--cyan); }
+
+  /* ── Scan status ── */
+  .status-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 16px; background: rgba(31,111,235,.08);
+    border: 1px solid rgba(31,111,235,.2); border-radius: 6px;
+    margin-bottom: 14px; font-size: 11px; display: none;
+  }
+  .spinner {
+    width: 14px; height: 14px; border: 2px solid var(--border2);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .7s linear infinite; flex-shrink: 0;
+  }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .progress-bar-wrap {
+    flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden;
+  }
+  .progress-bar { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+
+  footer { text-align: center; color: var(--muted); font-size: 10px;
+    margin-top: 40px; letter-spacing: 1px; padding-bottom: 24px; }
+
+  /* ── User bar ── */
+  .user-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 14px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 6px; margin-bottom: 20px;
+    font-size: 11px; color: var(--muted);
+  }
+  .user-bar .uname { color: var(--cyan); font-weight: 600; }
+  .btn-logout {
+    background: transparent; border: 1px solid var(--border2); color: var(--muted);
+    font-family: var(--mono); font-size: 10px; padding: 4px 12px; border-radius: 4px;
+    cursor: pointer; text-transform: uppercase; letter-spacing: 1px; transition: border-color .2s, color .2s;
+    text-decoration: none;
+  }
+  .btn-logout:hover { border-color: var(--red); color: var(--red); }
+
+  /* ── History panel ── */
+  .history-wrap { margin-top: 28px; }
+  .history-title { font-family: var(--sans); font-size: 15px; font-weight: 700;
+    color: #fff; margin-bottom: 12px; }
+  .hist-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .hist-table th { text-align: left; font-size: 9px; text-transform: uppercase;
+    letter-spacing: 1.5px; color: var(--muted); padding: 7px 10px;
+    border-bottom: 1px solid var(--border); }
+  .hist-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .hist-table tr:hover td { background: rgba(255,255,255,.02); cursor: pointer; }
+  .hist-target { color: var(--cyan); font-weight: 600; }
+  .hist-open { color: var(--green); }
+  .hist-time { color: var(--muted); font-size: 10px; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- User bar -->
+  <div class="user-bar">
+    <span>Hoş geldin, <span class="uname">{{ username }}</span>{% if is_admin %} <span style="color:var(--red);font-size:9px;margin-left:6px;">ADMIN</span>{% endif %}</span>
+    <div style="display:flex;gap:10px;align-items:center">
+      <a href="/settings/2fa" style="color:var(--muted);font-size:10px;text-decoration:none;text-transform:uppercase;letter-spacing:1px;">2FA Ayarları</a>
+      {% if is_admin %}<a href="/admin" style="color:var(--cyan);font-size:10px;text-decoration:none;text-transform:uppercase;letter-spacing:1px;">Admin Panel</a>{% endif %}
+      <a href="/logout" class="btn-logout">Çıkış Yap</a>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      PORT SCANNER
+    </div>
+    <div class="tagline">Advanced · Banner Grabbing · OS Fingerprinting · Reports</div>
+  </header>
+
+  <!-- Config Card -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot dot-red"></div>
+      <div class="dot dot-yellow"></div>
+      <div class="dot dot-green"></div>
+      <span style="margin-left:6px;">scan configuration</span>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field">
+          <label>Target (IP / Hostname)</label>
+          <input type="text" id="target" placeholder="192.168.1.1 veya scanme.nmap.org">
+        </div>
+        <div class="field">
+          <label>Port Aralığı</label>
+          <input type="text" id="ports" value="1-1024" placeholder="1-1024">
+        </div>
+        <div class="field">
+          <label>Timeout (sn)</label>
+          <input type="number" id="timeout" value="1.0" min="0.1" max="10" step="0.1">
+        </div>
+        <div class="field">
+          <label>Threads</label>
+          <input type="number" id="threads" value="200" min="1" max="1000">
+        </div>
+      </div>
+      <div class="toggles">
+        <label class="toggle-label">
+          <input type="checkbox" id="banner" checked> Banner Grabbing
+        </label>
+        <label class="toggle-label">
+          <input type="checkbox" id="os_detect" checked> OS Fingerprinting
+        </label>
+        <label class="toggle-label">
+          <input type="checkbox" id="udp_scan"> UDP Tarama <span style="color:var(--red);font-size:9px;">(Yönetici gerekli)</span>
+        </label>
+        <button class="btn-scan" id="scanBtn" onclick="startScan()">▶ Tara</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status-bar" id="statusBar">
+    <div class="spinner"></div>
+    <span id="statusText">Tarama başlatılıyor...</span>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+  </div>
+
+  <!-- Terminal -->
+  <div class="terminal">
+    <div class="term-bar">
+      <div class="dot dot-red"></div>
+      <div class="dot dot-yellow"></div>
+      <div class="dot dot-green"></div>
+      <span>terminal output</span>
+    </div>
+    <div class="term-body" id="termBody">
+      <div class="log-line">
+        <span class="log-info">»</span>
+        <span class="log-default">Hazır. Hedef ve port aralığını girerek taramayı başlatın.</span>
+      </div>
+      <span class="cursor"></span>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="results-wrap" id="resultsWrap">
+    <div class="results-header">
+      <div class="results-title">Açık Portlar</div>
+      <div id="openBadge" class="badge badge-green"></div>
+    </div>
+    <div class="meta-row" id="metaRow"></div>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Port</th>
+            <th>Protokol</th>
+            <th>Durum</th>
+            <th>Servis</th>
+            <th>Banner</th>
+            <th>Gecikme</th>
+          </tr>
+        </thead>
+        <tbody id="portsTable"></tbody>
+      </table>
+    </div>
+    <div class="export-row">
+      <button class="btn-export" onclick="exportJSON()">⬇ JSON</button>
+      <button class="btn-export" onclick="exportCSV()">⬇ CSV</button>
+    </div>
+  </div>
+
+  <!-- Tarama Geçmişi -->
+  {% if scans %}
+  <div class="history-wrap">
+    <div class="history-title">Son Taramalar</div>
+    <div class="card">
+      <table class="hist-table">
+        <thead>
+          <tr>
+            <th>Hedef</th><th>Portlar</th><th>Açık</th><th>OS</th><th>Süre</th><th>Tarih</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in scans %}
+          <tr onclick="loadHistory({{ s.id }})">
+            <td><span class="hist-target">{{ s.target }}</span></td>
+            <td>{{ s.ports }}</td>
+            <td><span class="hist-open">{{ s.open_count }}</span></td>
+            <td style="color:var(--muted);font-size:10px;">{{ s.os_guess or '—' }}</td>
+            <td><span class="hist-time">{{ s.elapsed }}s</span></td>
+            <td><span class="hist-time">{{ s.created }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <footer>⚠ Yalnızca izin verilen sistemlerde kullanın · Etik ve yasal kullanım zorunludur</footer>
+</div>
+
+<script>
+let currentScanId  = null;
+let currentResult  = null;
+let progressTimer  = null;
+let fakeProgress   = 0;
+
+function ts() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+}
+
+function classify(text) {
+  if (!text) return 'log-default';
+  if (text.includes('●') || text.toLowerCase().includes('open')) return 'log-open';
+  if (text.includes('[*]') || text.includes('Fingerprint') || text.includes('taranıyor')) return 'log-info';
+  if (text.includes('[!]') || text.includes('hata') || text.includes('Error')) return 'log-err';
+  if (text.includes('TTL') || text.includes('Açık port') || text.includes('Süre')) return 'log-warn';
+  return 'log-default';
+}
+
+function log(text, cls) {
+  const term = document.getElementById('termBody');
+  // cursor'ı kaldır
+  const cur = term.querySelector('.cursor');
+  if (cur) cur.remove();
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="ts">[${ts()}]</span><span class="${cls || classify(text)}">${escHtml(text)}</span>`;
+  term.appendChild(line);
+  // cursor ekle
+  const c = document.createElement('span');
+  c.className = 'cursor';
+  term.appendChild(c);
+  term.scrollTop = term.scrollHeight;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function clearTerm() {
+  document.getElementById('termBody').innerHTML = '<span class="cursor"></span>';
+}
+
+async function startScan() {
+  const target  = document.getElementById('target').value.trim();
+  const ports   = document.getElementById('ports').value.trim();
+  const timeout = parseFloat(document.getElementById('timeout').value);
+  const threads = parseInt(document.getElementById('threads').value);
+  const banner  = document.getElementById('banner').checked;
+  const os_det  = document.getElementById('os_detect').checked;
+  const udp     = document.getElementById('udp_scan').checked;
+
+  if (!target) { alert('Lütfen bir hedef girin.'); return; }
+
+  // UI reset
+  clearTerm();
+  document.getElementById('resultsWrap').style.display = 'none';
+  document.getElementById('statusBar').style.display   = 'flex';
+  document.getElementById('scanBtn').disabled = true;
+  document.getElementById('statusText').textContent = 'Tarama başlatılıyor...';
+  fakeProgress = 0;
+  document.getElementById('progressBar').style.width = '0%';
+
+  log(`Hedef: ${target}  Portlar: ${ports}  Threads: ${threads}`, 'log-info');
+
+  // Fake progress
+  progressTimer = setInterval(() => {
+    fakeProgress = Math.min(fakeProgress + Math.random() * 3, 90);
+    document.getElementById('progressBar').style.width = fakeProgress + '%';
+  }, 400);
+
+  try {
+    const res = await fetch('/api/scan', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({target, ports, timeout, threads, banner, os_detect: os_det, udp_scan: udp}),
+    });
+    const {scan_id, error} = await res.json();
+    if (error) { log('Hata: ' + error, 'log-err'); finishScan(null); return; }
+
+    currentScanId = scan_id;
+    streamLogs(scan_id);
+  } catch(e) {
+    log('Bağlantı hatası: ' + e.message, 'log-err');
+    finishScan(null);
+  }
+}
+
+function streamLogs(scan_id) {
+  const evtSrc = new EventSource(`/api/scan/${scan_id}/stream`);
+  evtSrc.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'log')  { log(msg.data); document.getElementById('statusText').textContent = msg.data.slice(0,60); }
+    if (msg.type === 'done') { evtSrc.close(); finishScan(msg.data); }
+    if (msg.type === 'error'){ log('Hata: ' + msg.data, 'log-err'); evtSrc.close(); finishScan(null); }
+  };
+  evtSrc.onerror = () => { evtSrc.close(); };
+}
+
+function finishScan(result) {
+  clearInterval(progressTimer);
+  document.getElementById('progressBar').style.width = '100%';
+  document.getElementById('statusBar').style.display = 'none';
+  document.getElementById('scanBtn').disabled = false;
+
+  if (!result) return;
+  currentResult = result;
+
+  const openPorts = (result.ports || []).filter(p => p.state === 'open' || p.state === 'open|filtered');
+  log(`Tamamlandı — ${openPorts.length} açık/filtered port bulundu  (${result.elapsed}s)`, 'log-warn');
+
+  renderResults(result, openPorts);
+}
+
+function renderResults(result, openPorts) {
+  document.getElementById('resultsWrap').style.display = 'block';
+  document.getElementById('openBadge').textContent = openPorts.length + ' açık port';
+  const meta = document.getElementById('metaRow');
+  meta.innerHTML = `
+    <div>IP <span>${result.ip}</span></div>
+    ${result.hostname ? `<div>Hostname <span>${result.hostname}</span></div>` : ''}
+    ${result.os_guess ? `<div>OS <span>${result.os_guess}</span></div>` : ''}
+    ${result.ttl      ? `<div>TTL <span>${result.ttl}</span></div>` : ''}
+    <div>Süre <span>${result.elapsed}s</span></div>
+  `;
+
+  const tbody = document.getElementById('portsTable');
+  tbody.innerHTML = '';
+  if (openPorts.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px;">Açık port bulunamadı</td></tr>';
+    return;
+  }
+  openPorts.forEach(p => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="port-num">${p.port}</span></td>
+      <td><span style="color:var(--muted);font-size:10px;">${p.service && p.service.includes('UDP') ? 'udp' : 'tcp'}</span></td>
+      <td><span class="state-open">● ${p.state}</span></td>
+      <td>${p.service ? `<span class="svc-badge">${escHtml(p.service)}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${p.banner ? `<span class="banner-text" title="${escHtml(p.banner)}">${escHtml(p.banner.slice(0,60))}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td><span class="latency">${p.latency}ms</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function exportJSON() {
+  if (!currentResult) return;
+  const blob = new Blob([JSON.stringify(currentResult, null, 2)], {type:'application/json'});
+  dl(blob, `scan_${currentResult.ip}_${Date.now()}.json`);
+}
+
+function exportCSV() {
+  if (!currentResult) return;
+  const rows = [['target','ip','hostname','os_guess','ttl','port','state','service','banner','latency_ms']];
+  (currentResult.ports||[]).filter(p=>p.state==='open').forEach(p => {
+    rows.push([currentResult.target, currentResult.ip, currentResult.hostname,
+               currentResult.os_guess, currentResult.ttl,
+               p.port, p.state, p.service, p.banner.replace(/"/g,"'"), p.latency]);
+  });
+  const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  dl(new Blob([csv],{type:'text/csv'}), `scan_${currentResult.ip}_${Date.now()}.csv`);
+}
+
+function dl(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+}
+
+// Enter ile tarama başlat
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement.tagName === 'INPUT') startScan();
+});
+
+// Geçmiş taramayı yükle
+async function loadHistory(id) {
+  const res    = await fetch(`/api/history/${id}`);
+  const result = await res.json();
+  if (result.error) return;
+  currentResult = result;
+  const openPorts = (result.ports || []).filter(p => p.state === 'open');
+  clearTerm();
+  log(`Geçmiş tarama yüklendi → ${result.target} (${result.ip})`, 'log-info');
+  log(`OS: ${result.os_guess || '?'}  |  Süre: ${result.elapsed}s`, 'log-warn');
+  renderResults(result, openPorts);
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+</script>
+</body>
+</html>

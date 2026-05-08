@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Port Scanner — 2FA Ayarları</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#090c10; --surface:#0d1117; --border:#1e2730; --border2:#2a3540;
+    --text:#c9d1d9; --muted:#4a5568; --green:#39d353; --cyan:#58c0e8;
+    --red:#f85149; --accent:#1f6feb; --yellow:#e3b341;
+    --mono:'JetBrains Mono',monospace; --sans:'Syne',sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;min-height:100vh}
+  body::before{content:'';position:fixed;inset:0;
+    background-image:linear-gradient(rgba(31,111,235,.04) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(31,111,235,.04) 1px,transparent 1px);
+    background-size:40px 40px;pointer-events:none;z-index:0}
+  .wrapper{position:relative;z-index:1;max-width:600px;margin:0 auto;padding:40px 24px}
+  .user-bar{display:flex;justify-content:space-between;align-items:center;
+    padding:8px 14px;background:var(--surface);border:1px solid var(--border);
+    border-radius:6px;margin-bottom:28px;font-size:11px;color:var(--muted)}
+  .user-bar .uname{color:var(--cyan);font-weight:600}
+  .nav-links{display:flex;gap:12px}
+  .nav-links a{color:var(--muted);font-size:10px;text-decoration:none;
+    text-transform:uppercase;letter-spacing:1px;transition:color .2s}
+  .nav-links a:hover{color:var(--cyan)}
+  .page-title{font-family:var(--sans);font-size:22px;font-weight:800;color:#fff;margin-bottom:4px}
+  .page-sub{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-bottom:28px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:20px}
+  .card-header{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;
+    align-items:center;gap:8px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .card-body{padding:24px 20px}
+  .status-row{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+  .status-badge{font-size:11px;padding:4px 12px;border-radius:20px;font-weight:600;letter-spacing:1px}
+  .badge-on{background:rgba(57,211,83,.12);color:var(--green);border:1px solid rgba(57,211,83,.3)}
+  .badge-off{background:rgba(248,81,73,.1);color:var(--red);border:1px solid rgba(248,81,73,.25)}
+  .info-box{background:rgba(88,192,232,.06);border:1px solid rgba(88,192,232,.15);
+    border-radius:5px;padding:14px;font-size:11px;color:var(--cyan);margin-bottom:20px;line-height:1.8}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:1.5px;
+    color:var(--muted);margin-bottom:6px}
+  .field input{width:100%;background:var(--bg);border:1px solid var(--border2);
+    color:var(--text);font-family:var(--mono);font-size:13px;padding:10px 12px;
+    border-radius:5px;outline:none;transition:border-color .2s}
+  .field input:focus{border-color:var(--accent)}
+  .btn{background:var(--accent);color:#fff;border:none;padding:10px 24px;
+    border-radius:5px;font-family:var(--mono);font-size:12px;font-weight:600;
+    letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:background .2s}
+  .btn:hover{background:#388bfd}
+  .btn-danger{background:transparent;border:1px solid var(--red);color:var(--red)}
+  .btn-danger:hover{background:rgba(248,81,73,.1)}
+  .flash{background:rgba(57,211,83,.08);border:1px solid rgba(57,211,83,.25);
+    color:var(--green);font-size:11px;padding:10px 12px;border-radius:5px;margin-bottom:16px}
+  .flash.err{background:rgba(248,81,73,.1);border-color:rgba(248,81,73,.3);color:var(--red)}
+  .step{display:flex;gap:12px;margin-bottom:12px;font-size:11px;color:var(--muted)}
+  .step-num{width:22px;height:22px;border-radius:50%;background:rgba(31,111,235,.2);
+    color:var(--cyan);display:flex;align-items:center;justify-content:center;
+    font-size:10px;font-weight:700;flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="user-bar">
+    <span>Hoş geldin, <span class="uname">{{ username }}</span></span>
+    <div class="nav-links">
+      <a href="/">Ana Sayfa</a>
+      <a href="/logout">Çıkış</a>
+    </div>
+  </div>
+
+  <div class="page-title">2FA Ayarları</div>
+  <div class="page-sub">İki Adımlı Doğrulama · E-posta OTP</div>
+
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      {% for msg in messages %}
+        <div class="flash {{ 'err' if 'hata' in msg.lower() or 'geçerli' in msg.lower() else '' }}">{{ msg }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <!-- Mevcut Durum -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:#39d353"></div>
+      Mevcut Durum
+    </div>
+    <div class="card-body">
+      <div class="status-row">
+        <span style="color:var(--muted);font-size:11px">2FA Durumu:</span>
+        <span class="status-badge {{ 'badge-on' if twofa_enabled else 'badge-off' }}">
+          {{ 'AKTİF ✓' if twofa_enabled else 'PASİF' }}
+        </span>
+      </div>
+      {% if twofa_enabled and email %}
+        <div style="font-size:11px;color:var(--muted)">
+          Doğrulama kodu gönderilen adres: <span style="color:var(--cyan)">{{ email }}</span>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not twofa_enabled %}
+  <!-- 2FA Etkinleştir -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:#1f6feb"></div>
+      2FA'yı Etkinleştir
+    </div>
+    <div class="card-body">
+      <div class="info-box">
+        <div class="step"><div class="step-num">1</div><span>E-posta adresinizi girin</span></div>
+        <div class="step"><div class="step-num">2</div><span>Her girişte bu adrese 6 haneli kod gönderilir</span></div>
+        <div class="step"><div class="step-num">3</div><span>Kodu girerek giriş tamamlanır</span></div>
+      </div>
+      <form method="POST">
+        <input type="hidden" name="action" value="enable">
+        <div class="field">
+          <label>E-posta Adresi</label>
+          <input type="email" name="email" value="{{ email or '' }}" placeholder="ornek@gmail.com" required>
+        </div>
+        <button type="submit" class="btn">2FA'yı Etkinleştir</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <!-- 2FA Devre Dışı -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:#f85149"></div>
+      2FA'yı Devre Dışı Bırak
+    </div>
+    <div class="card-body">
+      <p style="font-size:11px;color:var(--muted);margin-bottom:16px">
+        2FA'yı devre dışı bırakırsanız bir sonraki girişten itibaren doğrulama kodu istenmez.
+      </p>
+      <form method="POST">
+        <input type="hidden" name="action" value="disable">
+        <button type="submit" class="btn btn-danger">Devre Dışı Bırak</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>

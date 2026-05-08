@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel — Port Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#090c10; --surface:#0d1117; --border:#1e2730; --border2:#2a3540;
+    --text:#c9d1d9; --muted:#4a5568; --green:#39d353; --cyan:#58c0e8;
+    --yellow:#e3b341; --red:#f85149; --accent:#1f6feb;
+    --mono:'JetBrains Mono',monospace; --sans:'Syne',sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;min-height:100vh}
+  body::before{content:'';position:fixed;inset:0;
+    background-image:linear-gradient(rgba(31,111,235,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(31,111,235,.04) 1px,transparent 1px);
+    background-size:40px 40px;pointer-events:none;z-index:0}
+
+  .layout{display:flex;min-height:100vh;position:relative;z-index:1}
+
+  /* Sidebar */
+  .sidebar{width:220px;background:var(--surface);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;flex-shrink:0;position:sticky;top:0;height:100vh}
+  .sidebar-logo{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+  .logo-text{font-family:var(--sans);font-size:16px;font-weight:800;color:#fff;display:flex;align-items:center;gap:8px}
+  .logo-dot{width:8px;height:8px;background:var(--red);border-radius:50%;box-shadow:0 0 8px var(--red)}
+  .logo-sub{font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:3px}
+  .sidebar-nav{padding:14px 10px;flex:1}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:5px;
+    font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);
+    text-decoration:none;cursor:pointer;transition:background .15s,color .15s;margin-bottom:2px}
+  .nav-item:hover{background:rgba(255,255,255,.04);color:var(--text)}
+  .nav-item.active{background:rgba(31,111,235,.12);color:var(--cyan)}
+  .nav-icon{font-size:15px;width:18px;text-align:center}
+  .sidebar-foot{padding:14px 10px;border-top:1px solid var(--border)}
+  .user-pill{display:flex;align-items:center;gap:8px;padding:8px 10px;
+    background:rgba(255,255,255,.03);border-radius:5px;margin-bottom:8px}
+  .user-avatar{width:26px;height:26px;border-radius:50%;background:rgba(31,111,235,.3);
+    display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--cyan);flex-shrink:0}
+  .user-name{font-size:11px;color:var(--text);font-weight:600}
+  .user-role{font-size:9px;color:var(--red);text-transform:uppercase;letter-spacing:1px}
+  .btn-logout{display:block;text-align:center;padding:7px;border-radius:4px;
+    border:1px solid var(--border2);color:var(--muted);font-size:10px;text-transform:uppercase;
+    letter-spacing:1px;text-decoration:none;transition:border-color .2s,color .2s}
+  .btn-logout:hover{border-color:var(--red);color:var(--red)}
+
+  /* Main */
+  .main{flex:1;padding:28px 28px;overflow-x:hidden}
+  .page-title{font-family:var(--sans);font-size:22px;font-weight:800;color:#fff;margin-bottom:4px}
+  .page-sub{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-bottom:24px}
+
+  /* Stat cards */
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px 18px}
+  .stat-label{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:8px}
+  .stat-value{font-size:26px;font-weight:700;color:#fff}
+  .stat-value.green{color:var(--green)}
+  .stat-value.cyan{color:var(--cyan)}
+  .stat-value.yellow{color:var(--yellow)}
+  .stat-value.red{color:var(--red)}
+
+  /* Section */
+  .section{margin-bottom:28px}
+  .section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .section-title{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted)}
+
+  /* Table */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  table{width:100%;border-collapse:collapse}
+  thead th{text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:1.5px;
+    color:var(--muted);padding:10px 14px;border-bottom:1px solid var(--border)}
+  tbody tr{transition:background .15s}
+  tbody tr:hover{background:rgba(255,255,255,.02)}
+  tbody td{padding:10px 14px;border-bottom:1px solid var(--border);font-size:12px}
+  tbody tr:last-child td{border-bottom:none}
+
+  .badge{display:inline-block;font-size:9px;padding:2px 8px;border-radius:20px;
+    font-weight:600;letter-spacing:1px;text-transform:uppercase}
+  .badge-green{background:rgba(57,211,83,.12);color:var(--green);border:1px solid rgba(57,211,83,.25)}
+  .badge-red{background:rgba(248,81,73,.12);color:var(--red);border:1px solid rgba(248,81,73,.25)}
+  .badge-cyan{background:rgba(88,192,232,.1);color:var(--cyan);border:1px solid rgba(88,192,232,.2)}
+  .badge-yellow{background:rgba(227,179,65,.1);color:var(--yellow);border:1px solid rgba(227,179,65,.2)}
+
+  .btn-sm{background:transparent;border:1px solid var(--border2);color:var(--muted);
+    font-family:var(--mono);font-size:9px;padding:4px 10px;border-radius:3px;
+    cursor:pointer;text-transform:uppercase;letter-spacing:1px;transition:all .2s;margin-left:4px}
+  .btn-sm:hover{border-color:var(--cyan);color:var(--cyan)}
+  .btn-sm.danger:hover{border-color:var(--red);color:var(--red)}
+  .btn-sm.active-btn{border-color:var(--yellow);color:var(--yellow)}
+
+  .tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:20px}
+  .tab{padding:9px 18px;font-size:10px;text-transform:uppercase;letter-spacing:1.5px;
+    color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;
+    transition:color .2s,border-color .2s}
+  .tab.active{color:var(--cyan);border-bottom-color:var(--cyan)}
+
+  .tab-content{display:none}
+  .tab-content.active{display:block}
+
+  .empty{text-align:center;padding:28px;color:var(--muted);font-size:11px}
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text"><div class="logo-dot"></div> PORT SCANNER</div>
+      <div class="logo-sub">Admin Panel</div>
+    </div>
+    <nav class="sidebar-nav">
+      <a class="nav-item active" onclick="showTab('dashboard')">
+        <span class="nav-icon">◈</span> Dashboard
+      </a>
+      <a class="nav-item" onclick="showTab('users')">
+        <span class="nav-icon">◉</span> Kullanıcılar
+      </a>
+      <a class="nav-item" onclick="showTab('scans')">
+        <span class="nav-icon">◎</span> Taramalar
+      </a>
+      <a class="nav-item" href="/">
+        <span class="nav-icon">←</span> Ana Sayfa
+      </a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="user-pill">
+        <div class="user-avatar">{{ username[0].upper() }}</div>
+        <div>
+          <div class="user-name">{{ username }}</div>
+          <div class="user-role">Admin</div>
+        </div>
+      </div>
+      <a href="/logout" class="btn-logout">Çıkış Yap</a>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="page-title">Admin Panel</div>
+    <div class="page-sub">Sistem yönetimi · Kullanıcılar · Taramalar</div>
+
+    <!-- Dashboard Tab -->
+    <div class="tab-content active" id="tab-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Toplam Kullanıcı</div>
+          <div class="stat-value cyan">{{ user_count }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Toplam Tarama</div>
+          <div class="stat-value yellow">{{ stats.total_scans or 0 }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Toplam Açık Port</div>
+          <div class="stat-value green">{{ stats.total_open or 0 }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Aktif Kullanıcı</div>
+          <div class="stat-value">{{ users | selectattr('is_active') | list | length }}</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">Son Taramalar (tüm kullanıcılar)</div>
+        </div>
+        <div class="card">
+          <table>
+            <thead>
+              <tr><th>Kullanıcı</th><th>Hedef</th><th>Portlar</th><th>Açık</th><th>Süre</th><th>Tarih</th></tr>
+            </thead>
+            <tbody>
+              {% for s in scans[:10] %}
+              <tr>
+                <td><span class="badge badge-cyan">{{ s.username }}</span></td>
+                <td style="color:var(--cyan)">{{ s.target }}</td>
+                <td style="color:var(--muted)">{{ s.ports }}</td>
+                <td><span style="color:var(--green)">{{ s.open_count }}</span></td>
+                <td style="color:var(--yellow)">{{ s.elapsed }}s</td>
+                <td style="color:var(--muted);font-size:10px">{{ s.created }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="6" class="empty">Henüz tarama yok</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Users Tab -->
+    <div class="tab-content" id="tab-users">
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">Kullanıcı Yönetimi</div>
+          <span style="font-size:10px;color:var(--muted)">{{ user_count }} kullanıcı</span>
+        </div>
+        <div class="card">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Kullanıcı Adı</th><th>Rol</th><th>Durum</th><th>Tarama</th><th>Kayıt</th><th>İşlem</th></tr>
+            </thead>
+            <tbody id="usersTable">
+              {% for u in users %}
+              <tr id="user-row-{{ u.id }}">
+                <td style="color:var(--muted)">{{ u.id }}</td>
+                <td style="font-weight:600;color:#fff">{{ u.username }}</td>
+                <td>
+                  <span class="badge {{ 'badge-red' if u.is_admin else 'badge-cyan' }}" id="role-badge-{{ u.id }}">
+                    {{ 'Admin' if u.is_admin else 'User' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge {{ 'badge-green' if u.is_active else 'badge-red' }}" id="status-badge-{{ u.id }}">
+                    {{ 'Aktif' if u.is_active else 'Pasif' }}
+                  </span>
+                </td>
+                <td style="color:var(--yellow)">{{ u.scan_count }}</td>
+                <td style="color:var(--muted);font-size:10px">{{ u.created }}</td>
+                <td>
+                  <button class="btn-sm" onclick="toggleAdmin({{ u.id }})">Admin Toggle</button>
+                  <button class="btn-sm active-btn" onclick="toggleActive({{ u.id }})">Aktif Toggle</button>
+                  <button class="btn-sm danger" onclick="deleteUser({{ u.id }}, '{{ u.username }}')">Sil</button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scans Tab -->
+    <div class="tab-content" id="tab-scans">
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">Tüm Taramalar</div>
+          <span style="font-size:10px;color:var(--muted)">Son 50 tarama</span>
+        </div>
+        <div class="card">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Kullanıcı</th><th>Hedef</th><th>Portlar</th><th>Açık</th><th>Süre</th><th>Tarih</th><th>İşlem</th></tr>
+            </thead>
+            <tbody id="scansTable">
+              {% for s in scans %}
+              <tr id="scan-row-{{ s.id }}">
+                <td style="color:var(--muted)">{{ s.id }}</td>
+                <td><span class="badge badge-cyan">{{ s.username }}</span></td>
+                <td style="color:var(--cyan)">{{ s.target }}</td>
+                <td style="color:var(--muted)">{{ s.ports }}</td>
+                <td style="color:var(--green)">{{ s.open_count }}</td>
+                <td style="color:var(--yellow)">{{ s.elapsed }}s</td>
+                <td style="color:var(--muted);font-size:10px">{{ s.created }}</td>
+                <td>
+                  <button class="btn-sm danger" onclick="deleteScan({{ s.id }})">Sil</button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+async function toggleAdmin(uid) {
+  const res  = await fetch(`/admin/user/${uid}/toggle_admin`, {method:'POST'});
+  const data = await res.json();
+  if (data.error) { alert(data.error); return; }
+  const badge = document.getElementById(`role-badge-${uid}`);
+  badge.textContent  = data.is_admin ? 'Admin' : 'User';
+  badge.className    = `badge ${data.is_admin ? 'badge-red' : 'badge-cyan'}`;
+}
+
+async function toggleActive(uid) {
+  const res  = await fetch(`/admin/user/${uid}/toggle_active`, {method:'POST'});
+  const data = await res.json();
+  if (data.error) { alert(data.error); return; }
+  const badge = document.getElementById(`status-badge-${uid}`);
+  badge.textContent = data.is_active ? 'Aktif' : 'Pasif';
+  badge.className   = `badge ${data.is_active ? 'badge-green' : 'badge-red'}`;
+}
+
+async function deleteUser(uid, uname) {
+  if (!confirm(`"${uname}" kullanıcısını ve tüm taramalarını silmek istediğinize emin misiniz?`)) return;
+  const res  = await fetch(`/admin/user/${uid}/delete`, {method:'POST'});
+  const data = await res.json();
+  if (data.error) { alert(data.error); return; }
+  document.getElementById(`user-row-${uid}`)?.remove();
+}
+
+async function deleteScan(sid) {
+  if (!confirm('Bu taramayı silmek istediğinize emin misiniz?')) return;
+  const res  = await fetch(`/admin/scan/${sid}/delete`, {method:'POST'});
+  const data = await res.json();
+  if (data.ok) document.getElementById(`scan-row-${sid}`)?.remove();
+}
+</script>
+</body>
+</html>
